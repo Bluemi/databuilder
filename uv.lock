@@ -309,6 +309,7 @@ name = "databuilder"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "pydantic-core" },
     { name = "sqlmodel" },
 ]
 
@@ -322,6 +323,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "build", marker = "extra == 'dev'" },
+    { name = "pydantic-core", specifier = ">=2.50.5" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "sqlmodel", specifier = ">=0.0.50" },
     { name = "twine", marker = "extra == 'dev'" },

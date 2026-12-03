@@ -1,5 +1,4 @@
 # databuilder
 
-Template for python projects.
-
-Execute `init-project.sh "<your project name>"` to name everything correctly.
+Simple Python library to build TUIs to enter and edit data
+built ontop on sqlmodel classes.
