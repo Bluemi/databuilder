@@ -1,4 +1,4 @@
-# project_name
+# databuilder
 
 Template for python projects.
 
