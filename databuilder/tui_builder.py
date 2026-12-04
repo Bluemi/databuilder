@@ -1,6 +1,6 @@
 import types
 from datetime import datetime
-from typing import Callable, Any, Union, get_origin, get_args, Type
+from typing import Any, Union, get_origin, get_args, Type
 
 from sqlmodel.main import FieldInfo
 
@@ -17,7 +17,7 @@ def create_tui_type_loader() -> TypeLoader:
     def try_union_types(field_name: str, field_info: FieldInfo) -> Any:
         tps = _get_union_types(field_info.annotation)
         if tps is None:
-            raise ValueError(f'Invalid union type: {field_info.annotation}')
+            raise ValueError(f'Invalid union type: {_format_annotation(field_info)}')
         none_found = False
         for tp in tps:
             if tp == type(None):
@@ -32,6 +32,10 @@ def create_tui_type_loader() -> TypeLoader:
 
     type_loader.type_matcher.append((_is_union_type, try_union_types))
     return type_loader
+
+
+def _format_annotation(field_info: FieldInfo) -> str:
+    return field_info.annotation.__name__ if field_info.annotation is not None else 'None'
 
 
 def _read_int(field_name: str, _field_info: FieldInfo) -> int:
@@ -67,11 +71,3 @@ def _get_union_types(annotation) -> list[type] | None:
     if origin in (Union, types.UnionType):
         return list(get_args(annotation))
     return None
-
-
-def _load_by_type(annotation: Type) -> Callable[[], Any] | None:
-    # check union types
-    origin = get_origin(annotation)
-    if origin in (Union, types.UnionType):
-        tps = get_args(annotation)
-    pass
