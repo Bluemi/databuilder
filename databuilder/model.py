@@ -10,12 +10,14 @@ from .tui_builder import create_tui_type_loader
 
 class DataModel(SQLModel):
     @classmethod
-    def build(cls, type_loader: TypeLoader | None = None, **loaders: Callable[[], Any]) -> Self:
+    def build(cls, type_loader: TypeLoader | None = None, parent_field_name: str = '',
+              **loaders: Callable[[], Any]) -> Self:
         if type_loader is None:
             type_loader = create_tui_type_loader()
         data = {}
         for name, field in cls.model_fields.items():
-            value = _load_field(name, field, type_loader, loaders.get(name), loaders)
+            fn = f'{parent_field_name}.{name}' if parent_field_name else name
+            value = _load_field(fn, field, type_loader, loaders.get(name), loaders)
             if value is not None:
                 data[name] = value
         # noinspection argument-list
@@ -39,7 +41,7 @@ def _load_field(field_name: str, field_info: FieldInfo, type_loader: TypeLoader,
         return loader(field_name, field_info)
 
     if isinstance(field_info.annotation, type) and issubclass(field_info.annotation, DataModel):
-        return field_info.annotation.build(type_loader, **loaders)
+        return field_info.annotation.build(type_loader, field_name, **loaders)
 
     raise ValueError(
         f"Cannot load field {field_name} with annotation {"None" if field_info.annotation is None else field_info.annotation.__name__}"
