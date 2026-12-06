@@ -1,6 +1,6 @@
 import types
 from datetime import datetime
-from typing import Any, Union, get_origin, get_args, Type
+from typing import Any, Union, get_origin, get_args, Type, Callable
 
 from sqlmodel.main import FieldInfo
 import questionary
@@ -15,7 +15,7 @@ def create_tui_type_loader() -> TypeLoader:
         (lambda t: t == int, _read_int),
         (lambda t: t == float, _read_float),
         (lambda t: t == datetime, _read_datetime),
-        (lambda t: t == MultiLangStr, _read_multi_lang_str),
+        (lambda t: t == MultiLangStr, _create_read_multi_lang_str()),
     ])
     def try_union_types(field_name: str, field_info: FieldInfo) -> Any:
         tps = _get_union_types(field_info.annotation)
@@ -65,38 +65,43 @@ def _read_datetime(field_name: str, _field_info: FieldInfo) -> datetime:
             print('Invalid input, please try again')
 
 
-def _read_multi_lang_str(field_name: str, _field_info: FieldInfo) -> MultiLangStr:
-    selected = questionary.checkbox(
-        f"Field: {field_name} (select languages)",
-        choices=[
-            questionary.Choice("en", checked=True),
-            questionary.Choice("de-informal", checked=True),
-            questionary.Choice("Add custom language...", value="__custom__"),
-        ],
-    ).ask()
+def _create_read_multi_lang_str(
+        multiline: bool = False, default_languages: list[str] | None = None, allow_custom: bool = True
+) -> Callable[[str, FieldInfo], MultiLangStr]:
+    def _read_multi_lang_str(field_name: str, _field_info: FieldInfo) -> MultiLangStr:
+        langs = default_languages or ["en", "de-informal"]
+        choices = [questionary.Choice(lang, checked=True) for lang in langs]
+        if allow_custom:
+            choices.append(questionary.Choice("Add custom language...", value="__custom__"))
 
-    if not selected:
-        return MultiLangStr()
+        selected = questionary.checkbox(
+            f"Field: {field_name} (select languages)",
+            choices=choices
+        ).ask()
 
-    languages: list[str] = []
-    for item in selected:
-        if item == "__custom__":
-            raw = questionary.text(
-                "Custom language code(s) (comma-separated, e.g. fr, es):"
-            ).ask()
-            if raw:
-                languages.extend(lang.strip() for lang in raw.split(",") if lang.strip())
-        else:
-            languages.append(item)
+        if not selected:
+            return MultiLangStr()
 
-    result = MultiLangStr()
-    for lang in dict.fromkeys(languages):
-        value = questionary.text(f"{field_name} [{lang}]:").ask()
-        if value is None:
-            break
-        result[lang] = value
+        languages: list[str] = []
+        for item in selected:
+            if item == "__custom__":
+                raw = questionary.text(
+                    "Custom language code(s) (comma-separated, e.g. fr, es):"
+                ).ask()
+                if raw:
+                    languages.extend(lang.strip() for lang in raw.split(",") if lang.strip())
+            else:
+                languages.append(item)
 
-    return result
+        result = MultiLangStr()
+        for lang in dict.fromkeys(languages):
+            value = questionary.text(f"{field_name} [{lang}]:", multiline=multiline).ask()
+            if value is None:
+                break
+            result[lang] = value
+
+        return result
+    return _read_multi_lang_str
 
 
 def _is_union_type(annotation: Type) -> bool:
