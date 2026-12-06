@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Optional, List
 
-from sqlmodel import Field, JSON, Column, SQLModel, Relationship
+from sqlmodel import Field, JSON, Column, SQLModel, Relationship, create_engine, Session, select
 
 from databuilder import build, MultiLangStr, multi_lang_str_from_options_dir, read_datetime, weekly
 
@@ -27,8 +27,20 @@ class User(SQLModel, table=True):
 
 
 def main():
+    engine = create_engine("sqlite:///:memory:")
+    SQLModel.metadata.create_all(engine)
+
     event = build(Event, loaders={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
-    print(event, event.visitors)
+
+    with Session(engine) as session:
+        session.add(event)
+        session.commit()
+
+    with Session(engine) as session:
+        events = session.exec(select(Event)).all()
+        print(f'found {len(events)} events')
+        for ev in events:
+            print(ev, ev.visitors)
 
 
 if __name__ == '__main__':

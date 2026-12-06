@@ -129,9 +129,9 @@ def read_datetime(create_options: Callable[[], List[datetime]] | None = None) ->
             options.append(Choice('Custom', value='__custom__', shortcut_key='c'))
             selected = questionary.select(f'Select {field_name}:', choices=options, use_shortcuts=True).ask()
             if selected != '__custom__':
-                return selected
+                return selected.astimezone()
         user_input = questionary.text(f'Enter {field_name}:', validate=type_validator(_parse_date, 'date'), instruction='(like 31.12.2025 23:59)').ask()
-        return datetime.strptime(user_input, DATETIME_FORMAT)
+        return datetime.strptime(user_input, DATETIME_FORMAT).astimezone()
     return _read_datetime
 
 
