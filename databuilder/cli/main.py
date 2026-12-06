@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
+from datetime import datetime
 from typing import Optional, List
 
 from sqlmodel import Field, JSON, Column, SQLModel, Relationship
 
 from databuilder import build_with_tui, MultiLangStr
-from databuilder.tui_builder import multi_lang_str_from_options_dir
+from databuilder.tui_builder import multi_lang_str_from_options_dir, read_datetime
+from databuilder.utils import weekly
 
 
 class Event(SQLModel, table=True):
@@ -12,6 +14,7 @@ class Event(SQLModel, table=True):
 
     title: str = Field()
     desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
+    start_date: datetime = Field(default_factory=read_datetime(weekly(('mon', '9:30'), start=-5, end=5)))
     price: int | None
 
     visitors: List[User] = Relationship(back_populates='event')

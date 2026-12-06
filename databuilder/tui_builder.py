@@ -3,7 +3,7 @@ import stat
 import types
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Union, get_origin, get_args, Type, Callable
+from typing import Any, Union, get_origin, get_args, Type, Callable, List
 
 from questionary import Choice
 from sqlalchemy.orm import RelationshipProperty
@@ -11,19 +11,21 @@ from sqlmodel.main import FieldInfo
 import questionary
 
 from .lang import MultiLangStr
-from .type_loader import TypeLoader
+from .type_loader import TypeLoader, FieldLoader
 
 
 def create_tui_type_loader() -> TypeLoader:
     type_loader = TypeLoader([
-        (lambda t: t == str, lambda field_name, _: input(f'{field_name} > ')),
+        (lambda t: t == str, _read_str),
         (lambda t: t == int, _read_int),
         (lambda t: t == float, _read_float),
-        (lambda t: t == datetime, _read_datetime),
+        (lambda t: t == datetime, read_datetime()),
         (lambda t: t == MultiLangStr, _create_read_multi_lang_str()),
     ])
 
-    def try_union_types(field_name: str, field_info: FieldInfo) -> Any:
+    def try_union_types(field_name: str = '', field_info: FieldInfo | None = None) -> Any:
+        if field_info is None:
+            return None
         tps = _get_union_types(field_info.annotation)
         if tps is None:
             raise ValueError(f'Invalid union type: {_format_annotation(field_info)}')
@@ -47,34 +49,50 @@ def _format_annotation(field_info: FieldInfo) -> str:
     return field_info.annotation.__name__ if field_info.annotation is not None else 'None'
 
 
-def _read_int(field_name: str, _field_info: FieldInfo) -> int:
-    while True:
+def type_validator(t: Callable[[str], Any], name: str = '') -> Callable[[str], bool | str]:
+    def _validator(s: str) -> bool | str:
         try:
-            return int(input(f'{field_name} > '))
+            t(s)
+            return True
         except ValueError:
-            print('Invalid input, please try again')
+            return f'Please enter a valid {name if name else t.__name__}'
+    return _validator
 
 
-def _read_float(field_name: str, _field_info: FieldInfo) -> float:
-    while True:
-        try:
-            return float(input(f'{field_name} > '))
-        except ValueError:
-            print('Invalid input, please try again')
+def _read_str(field_name: str = '', _field_info: FieldInfo | None = None) -> str:
+    return questionary.text(f'Enter {field_name}:').ask()
 
 
-def _read_datetime(field_name: str, _field_info: FieldInfo) -> datetime:
-    while True:
-        try:
-            return datetime.strptime(input(f'{field_name} > '), '%d.%m.%Y %H:%M')
-        except ValueError:
-            print('Invalid input, please try again')
+def _read_int(field_name: str = '', _field_info: FieldInfo | None = None) -> int:
+    return int(questionary.text(f'Enter {field_name}:', validate=type_validator(int, 'number')).ask())
+
+
+def _read_float(field_name: str = '', _field_info: FieldInfo | None = None) -> float:
+    return float(questionary.text(f'Enter {field_name}:', validate=type_validator(float, 'number')).ask())
+
+
+DATETIME_FORMAT = '%d.%m.%Y %H:%M'
+
+
+def read_datetime(create_options: Callable[[], List[datetime]] | None = None) -> FieldLoader[datetime]:
+    def _parse_date(s: str) -> datetime:
+        return datetime.strptime(s, DATETIME_FORMAT)
+    def _read_datetime(field_name: str = '', _field_info: FieldInfo | None = None) -> datetime:
+        if create_options:
+            options = [Choice(date.strftime(DATETIME_FORMAT), value=date) for date in create_options()]
+            options.append(Choice('Custom', value='__custom__', shortcut_key='c'))
+            selected = questionary.select(f'Select {field_name}:', choices=options, use_shortcuts=True).ask()
+            if selected != '__custom__':
+                return selected
+        user_input = questionary.text(f'Enter {field_name}:', validate=type_validator(_parse_date, 'date'), instruction='(like 31.12.2025 23:59)').ask()
+        return datetime.strptime(user_input, DATETIME_FORMAT)
+    return _read_datetime
 
 
 def _create_read_multi_lang_str(
         multiline: bool = False, default_languages: list[str] | None = None, allow_custom: bool = True
-) -> Callable[[str, FieldInfo], MultiLangStr]:
-    def _read_multi_lang_str(field_name: str, _field_info: FieldInfo) -> MultiLangStr:
+) -> FieldLoader[MultiLangStr]:
+    def _read_multi_lang_str(field_name: str = '', _field_info: FieldInfo | None = None) -> MultiLangStr:
         langs = default_languages or ["en", "de-informal"]
         choices = [Choice(lang, checked=True) for lang in langs]
         if allow_custom:
@@ -82,7 +100,7 @@ def _create_read_multi_lang_str(
 
         selected = questionary.checkbox(
             f'select languages for "{field_name}".',
-            choices=choices, pointer='>'
+            choices=choices
         ).ask()
 
         if not selected:
@@ -144,7 +162,7 @@ def multi_lang_str_from_options_dir(
         nonlocal options_directory
         if not options_directory:
             options_directory = questionary.path(f'Where to read options for "{field_name}"', file_filter=_show_file).ask()
-        lang_dirs = [p for p in Path(options_directory).iterdir() if p.is_dir()]
+        lang_dirs = [p for p in sorted(Path(options_directory).iterdir()) if p.is_dir()]
         choices = [Choice(str(p), value=p) for p in lang_dirs]
         if not choices:
             raise ValueError(f'No options found for "{field_name}"')

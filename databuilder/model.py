@@ -1,4 +1,5 @@
 from typing import Callable, Any, Dict
+import inspect as pinspect
 
 import questionary
 from pydantic import BaseModel
@@ -81,7 +82,11 @@ def _load_field(field_name: str, field_info: FieldInfo, type_loader: TypeLoader,
     if field_info.default != PydanticUndefined:
         return field_info.default
     if field_info.default_factory:
-        return field_info.default_factory()
+        if len(pinspect.signature(field_info.default_factory).parameters) == 2:
+            # noinspection argument-list,bad-argument-type
+            return field_info.default_factory(field_name, field_info)
+        else:
+            return field_info.default_factory()
 
     loader = type_loader.match(field_info.annotation)
     if loader is not None:
