@@ -75,8 +75,8 @@ def _create_read_multi_lang_str(
             choices.append(questionary.Choice("Add custom language...", value="__custom__"))
 
         selected = questionary.checkbox(
-            f"Field: {field_name} (select languages)",
-            choices=choices
+            f'select languages for "{field_name}".',
+            choices=choices, pointer='>'
         ).ask()
 
         if not selected:
