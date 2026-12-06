@@ -45,11 +45,11 @@ class TypeLoader:
 
 def create_tui_type_loader() -> TypeLoader:
     type_loader = TypeLoader([
-        (lambda t: t == str, _read_str),
-        (lambda t: t == int, _read_int),
-        (lambda t: t == float, _read_float),
+        (lambda t: t == str, read_str()),
+        (lambda t: t == int, read_number(dtype=int)),
+        (lambda t: t == float, read_number(dtype=float)),
         (lambda t: t == datetime, read_datetime()),
-        (lambda t: t == MultiLangStr, _create_read_multi_lang_str()),
+        (lambda t: t == MultiLangStr, read_multi_lang_str()),
     ])
 
     def try_union_types(field_name: str = '', field_info: FieldInfo | None = None) -> Any:
@@ -88,16 +88,33 @@ def type_validator(t: Callable[[str], Any], name: str = '') -> Callable[[str], b
     return _validator
 
 
-def _read_str(field_name: str = '', _field_info: FieldInfo | None = None) -> str:
-    return questionary.text(f'Enter {field_name}:').ask()
+def read_str(allow_empty: bool = False) -> FieldLoader[str]:
+    def _read_str(field_name: str = '', _field_info: FieldInfo | None = None) -> str:
+        validator = None
+        if not allow_empty:
+            validator = lambda s: bool(s) or 'This field cannot be empty'
+        return questionary.text(f'Enter {field_name}:', validate=validator).ask()
+    return _read_str
 
 
-def _read_int(field_name: str = '', _field_info: FieldInfo | None = None) -> int:
-    return int(questionary.text(f'Enter {field_name}:', validate=type_validator(int, 'number')).ask())
+def read_number(
+        min_value: float | None = None, max_value: float | None = None, dtype: type[float] | type[int] = float
+) -> FieldLoader[int]:
+    def _validate(s) -> bool | str:
+        try:
+            res = dtype(s)
+            if min_value is not None and res >= min_value:
+                return 'Value has to be >= ' + str(min_value)
+            if max_value is not None and res <= max_value:
+                return 'Value has to be <= ' + str(max_value)
+            return True
+        except ValueError:
+            return f'Please enter a valid number'
 
+    def _read_int(field_name: str = '', _field_info: FieldInfo | None = None) -> int:
 
-def _read_float(field_name: str = '', _field_info: FieldInfo | None = None) -> float:
-    return float(questionary.text(f'Enter {field_name}:', validate=type_validator(float, 'number')).ask())
+        return int(questionary.text(f'Enter {field_name}:', validate=_validate).ask())
+    return _read_int
 
 
 DATETIME_FORMAT = '%d.%m.%Y %H:%M'
@@ -118,7 +135,7 @@ def read_datetime(create_options: Callable[[], List[datetime]] | None = None) ->
     return _read_datetime
 
 
-def _create_read_multi_lang_str(
+def read_multi_lang_str(
         multiline: bool = False, default_languages: list[str] | None = None, allow_custom: bool = True
 ) -> FieldLoader[MultiLangStr]:
     def _read_multi_lang_str(field_name: str = '', _field_info: FieldInfo | None = None) -> MultiLangStr:

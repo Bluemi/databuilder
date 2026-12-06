@@ -4,9 +4,7 @@ from typing import Optional, List
 
 from sqlmodel import Field, JSON, Column, SQLModel, Relationship
 
-from databuilder import build, MultiLangStr
-from databuilder.tui import multi_lang_str_from_options_dir, read_datetime
-from databuilder.utils import weekly
+from databuilder import build, MultiLangStr, multi_lang_str_from_options_dir, read_datetime, weekly
 
 
 class Event(SQLModel, table=True):
