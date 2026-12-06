@@ -1,7 +1,12 @@
+import os
+import stat
 import types
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Union, get_origin, get_args, Type, Callable
 
+from questionary import Choice
+from sqlalchemy.orm import RelationshipProperty
 from sqlmodel.main import FieldInfo
 import questionary
 
@@ -17,6 +22,7 @@ def create_tui_type_loader() -> TypeLoader:
         (lambda t: t == datetime, _read_datetime),
         (lambda t: t == MultiLangStr, _create_read_multi_lang_str()),
     ])
+
     def try_union_types(field_name: str, field_info: FieldInfo) -> Any:
         tps = _get_union_types(field_info.annotation)
         if tps is None:
@@ -70,9 +76,9 @@ def _create_read_multi_lang_str(
 ) -> Callable[[str, FieldInfo], MultiLangStr]:
     def _read_multi_lang_str(field_name: str, _field_info: FieldInfo) -> MultiLangStr:
         langs = default_languages or ["en", "de-informal"]
-        choices = [questionary.Choice(lang, checked=True) for lang in langs]
+        choices = [Choice(lang, checked=True) for lang in langs]
         if allow_custom:
-            choices.append(questionary.Choice("Add custom language...", value="__custom__"))
+            choices.append(Choice("Add custom language...", value="__custom__"))
 
         selected = questionary.checkbox(
             f'select languages for "{field_name}".',
@@ -101,7 +107,51 @@ def _create_read_multi_lang_str(
             result[lang] = value
 
         return result
+
     return _read_multi_lang_str
+
+
+def multi_lang_str_from_dir(path: Path) -> Callable[[str, FieldInfo | RelationshipProperty], MultiLangStr]:
+    def _multi_lang_str_from_dir(_name: str, _field_info: FieldInfo | RelationshipProperty) -> MultiLangStr:
+        return MultiLangStr({
+            file.stem: file.read_text(encoding="utf-8")
+            for file in path.iterdir()
+            if file.is_file()
+        })
+    return _multi_lang_str_from_dir
+
+
+def is_hidden(path: Path) -> bool:
+    if path.name.startswith("."):
+        return True
+    if os.name == "nt":
+        try:
+            attrs = os.stat(path).st_file_attributes
+            return bool(attrs & stat.FILE_ATTRIBUTE_HIDDEN)
+        except OSError:
+            return False
+    return False
+
+
+def multi_lang_str_from_options_dir(
+        options_directory: Path | str | None = None, show_hidden: bool = False
+) -> Callable[[str, FieldInfo | RelationshipProperty], MultiLangStr]:
+    def _show_file(p: str) -> bool:
+        p = Path(p)
+        return not is_hidden(p) or show_hidden
+
+    def _multi_lang_str_from_options_dir(field_name: str, field_info: FieldInfo | RelationshipProperty) -> MultiLangStr:
+        nonlocal options_directory
+        if not options_directory:
+            options_directory = questionary.path(f'Where to read options for "{field_name}"', file_filter=_show_file).ask()
+        options_directory = Path(options_directory)
+        lang_dirs = [p for p in options_directory.iterdir() if p.is_dir()]
+        choices = [Choice(str(p), value=p) for p in lang_dirs]
+        if not choices:
+            raise ValueError(f'No options found for "{field_name}"')
+        directory = questionary.select(f'Select {field_name}', choices=choices).ask()
+        return multi_lang_str_from_dir(directory)(field_name, field_info)
+    return _multi_lang_str_from_options_dir
 
 
 def _is_union_type(annotation: Type) -> bool:

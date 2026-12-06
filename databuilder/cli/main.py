@@ -4,6 +4,7 @@ from typing import Optional, List
 from sqlmodel import Field, JSON, Column, SQLModel, Relationship
 
 from databuilder import build_with_tui, MultiLangStr
+from databuilder.tui_builder import multi_lang_str_from_options_dir
 
 
 class Event(SQLModel, table=True):
@@ -25,7 +26,7 @@ class User(SQLModel, table=True):
 
 
 def main():
-    event = build_with_tui(Event)
+    event = build_with_tui(Event, loaders={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
     print(event, event.visitors)
 
 
