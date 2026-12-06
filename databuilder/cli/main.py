@@ -24,10 +24,9 @@ class User(SQLModel, table=True):
     event: Optional[Event] = Relationship(back_populates='visitors')
 
 
-
 def main():
     event = build_with_tui(Event)
-    print(event)
+    print(event, event.visitors)
 
 
 if __name__ == '__main__':
