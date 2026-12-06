@@ -136,7 +136,7 @@ def is_hidden(path: Path) -> bool:
 def multi_lang_str_from_options_dir(
         options_directory: Path | str | None = None, show_hidden: bool = False
 ) -> Callable[[str, FieldInfo | RelationshipProperty], MultiLangStr]:
-    def _show_file(p: str) -> bool:
+    def _show_file(p: Path | str) -> bool:
         p = Path(p)
         return not is_hidden(p) or show_hidden
 
@@ -144,8 +144,7 @@ def multi_lang_str_from_options_dir(
         nonlocal options_directory
         if not options_directory:
             options_directory = questionary.path(f'Where to read options for "{field_name}"', file_filter=_show_file).ask()
-        options_directory = Path(options_directory)
-        lang_dirs = [p for p in options_directory.iterdir() if p.is_dir()]
+        lang_dirs = [p for p in Path(options_directory).iterdir() if p.is_dir()]
         choices = [Choice(str(p), value=p) for p in lang_dirs]
         if not choices:
             raise ValueError(f'No options found for "{field_name}"')
