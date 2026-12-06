@@ -3,6 +3,7 @@ from typing import Callable, Any, Dict
 from pydantic import BaseModel
 from pydantic_core import PydanticUndefined
 from sqlmodel.main import FieldInfo
+from sqlalchemy import inspect
 
 from .type_loader import TypeLoader
 from .tui_builder import create_tui_type_loader
@@ -18,11 +19,22 @@ def build_with_tui[T: BaseModel](
         type_loader = create_tui_type_loader()
     loaders = loaders or {}
     data = {}
+
+    # fill in fields
     for name, field in cls.model_fields.items():
         fn = f'{parent_field_name}.{name}' if parent_field_name else name
         value = _load_field(fn, field, type_loader, loaders.get(fn), loaders)
         if value is not None:
             data[name] = value
+
+    # fill in relationships
+    mapper = inspect(cls)
+    for name, rel_prop in mapper.relationships.items():
+        fn = f'{parent_field_name}.{name}' if parent_field_name else name
+        value = build_with_tui(rel_prop.mapper.class_, type_loader=type_loader, loaders=loaders, parent_field_name=fn)
+        if value is not None:
+            data[name] = value
+
     return cls(**data)
 
 
