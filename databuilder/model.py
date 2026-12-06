@@ -96,7 +96,7 @@ def _load_field(field_name: str, field_info: FieldInfo, type_loader: TypeLoader,
         return build_with_tui(field_info.annotation, type_loader, loaders, field_name)
 
     raise ValueError(
-        f"Cannot load field {field_name} with annotation {"None" if field_info.annotation is None else field_info.annotation.__name__}"
+        f'Cannot load field {field_name} with annotation {"None" if field_info.annotation is None else field_info.annotation.__name__}'
     )
 
 
