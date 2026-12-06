@@ -1,4 +1,4 @@
-from .model import build_with_tui
-from .lang import MultiLangStr
+from .build import build
+from .tui import MultiLangStr
 
-__all__ = ['build_with_tui', 'MultiLangStr']
+__all__ = ['build', 'MultiLangStr']

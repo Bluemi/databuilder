@@ -3,15 +3,44 @@ import stat
 import types
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Union, get_origin, get_args, Type, Callable, List
+from typing import Any, Union, get_origin, get_args, Type, Callable, List, Tuple, Protocol
 
-from questionary import Choice
-from sqlalchemy.orm import RelationshipProperty
-from sqlmodel.main import FieldInfo
 import questionary
+from questionary import Choice
+from pydantic_core import core_schema
+from sqlalchemy.orm import RelationshipProperty
+from sqlalchemy.ext.mutable import MutableDict
+from sqlmodel.main import FieldInfo
 
-from .lang import MultiLangStr
-from .type_loader import TypeLoader, FieldLoader
+
+class MultiLangStr(MutableDict):
+    def get_lang(self, lang: str, fallback: str = "en") -> str:
+        return self.get(lang) or self.get(fallback, "")
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, _source_type: Any, handler: Any):
+        return core_schema.no_info_after_validator_function(
+            cls, handler(dict[str, str])
+        )
+
+
+class FieldLoader[T](Protocol):
+    def __call__(self, field_name: str = ..., field_info: FieldInfo | None = ..., /) -> T:
+        pass
+
+
+type FieldLoaderOpt[T] = FieldLoader[T] | None
+
+
+class TypeLoader:
+    def __init__(self, type_matcher: List[Tuple[Callable[[Type], bool], FieldLoader]]):
+        self.type_matcher = type_matcher
+
+    def match(self, annotation) -> FieldLoaderOpt:
+        for matcher, loader in self.type_matcher:
+            if matcher(annotation):
+                return loader
+        return None
 
 
 def create_tui_type_loader() -> TypeLoader:

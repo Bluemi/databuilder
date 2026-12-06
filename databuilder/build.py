@@ -8,11 +8,10 @@ from sqlalchemy.orm import RelationshipProperty
 from sqlmodel.main import FieldInfo
 from sqlalchemy import inspect
 
-from .type_loader import TypeLoader
-from .tui_builder import create_tui_type_loader
+from .tui import create_tui_type_loader, TypeLoader
 
 
-def build_with_tui[T: BaseModel](
+def build[T: BaseModel](
         cls: type[T],
         type_loader: TypeLoader | None = None,
         loaders: Dict[str, Callable[[str, FieldInfo | RelationshipProperty], Any]] | None = None,
@@ -68,7 +67,7 @@ def _load_relationship(
 ):
     if loader is not None:
         return loader(field_name, rel_prop)
-    return build_with_tui(cls, type_loader=type_loader, loaders=loaders, parent_field_name=field_name)
+    return build(cls, type_loader=type_loader, loaders=loaders, parent_field_name=field_name)
 
 
 def _load_field(field_name: str, field_info: FieldInfo, type_loader: TypeLoader,
@@ -93,7 +92,7 @@ def _load_field(field_name: str, field_info: FieldInfo, type_loader: TypeLoader,
         return loader(field_name, field_info)
 
     if isinstance(field_info.annotation, type) and issubclass(field_info.annotation, BaseModel):
-        return build_with_tui(field_info.annotation, type_loader, loaders, field_name)
+        return build(field_info.annotation, type_loader, loaders, field_name)
 
     raise ValueError(
         f'Cannot load field {field_name} with annotation {"None" if field_info.annotation is None else field_info.annotation.__name__}'

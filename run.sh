@@ -3,7 +3,7 @@
 case "$1" in
 	r)
 		shift
-		python3 databuilder/cli/main.py "$@"
+		.venv/bin/python3 databuilder/cli/main.py "$@"
 		;;
 	t)
 		shift
