@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
 from typing import Optional
 
-from sqlmodel import Field
+from sqlmodel import Field, JSON, Column, SQLModel
 
-from databuilder import DataModel
+from databuilder import build_with_tui, MultiLangStr
 
 
+"""
 class User(DataModel):
-    id: Optional[int] = Field(default=None, primary_key=True)
-
+    # id: Optional[int] = Field(default=None, primary_key=True)
     name: str
+"""
 
 
-class Event(DataModel):
+class Event(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
-    title: str = Field(default_factory=str)
-    desc: str
+    title: str = Field()
+    desc: MultiLangStr = Field(sa_column=Column(MultiLangStr.as_mutable(JSON)))
     price: int | None
-    # rating: float | int
 
-    user: User
+    # user: User
 
 
 def main():
-    event = Event.build()
+    event = build_with_tui(Event)
     print(event)
 
 

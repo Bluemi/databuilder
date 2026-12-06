@@ -3,7 +3,9 @@ from datetime import datetime
 from typing import Any, Union, get_origin, get_args, Type
 
 from sqlmodel.main import FieldInfo
+import questionary
 
+from .lang import MultiLangStr
 from .type_loader import TypeLoader
 
 
@@ -13,6 +15,7 @@ def create_tui_type_loader() -> TypeLoader:
         (lambda t: t == int, _read_int),
         (lambda t: t == float, _read_float),
         (lambda t: t == datetime, _read_datetime),
+        (lambda t: t == MultiLangStr, _read_multi_lang_str),
     ])
     def try_union_types(field_name: str, field_info: FieldInfo) -> Any:
         tps = _get_union_types(field_info.annotation)
@@ -60,6 +63,40 @@ def _read_datetime(field_name: str, _field_info: FieldInfo) -> datetime:
             return datetime.strptime(input(f'{field_name} > '), '%d.%m.%Y %H:%M')
         except ValueError:
             print('Invalid input, please try again')
+
+
+def _read_multi_lang_str(field_name: str, _field_info: FieldInfo) -> MultiLangStr:
+    selected = questionary.checkbox(
+        f"Field: {field_name} (select languages)",
+        choices=[
+            questionary.Choice("en", checked=True),
+            questionary.Choice("de-informal", checked=True),
+            questionary.Choice("Add custom language...", value="__custom__"),
+        ],
+    ).ask()
+
+    if not selected:
+        return MultiLangStr()
+
+    languages: list[str] = []
+    for item in selected:
+        if item == "__custom__":
+            raw = questionary.text(
+                "Custom language code(s) (comma-separated, e.g. fr, es):"
+            ).ask()
+            if raw:
+                languages.extend(lang.strip() for lang in raw.split(",") if lang.strip())
+        else:
+            languages.append(item)
+
+    result = MultiLangStr()
+    for lang in dict.fromkeys(languages):
+        value = questionary.text(f"{field_name} [{lang}]:").ask()
+        if value is None:
+            break
+        result[lang] = value
+
+    return result
 
 
 def _is_union_type(annotation: Type) -> bool:

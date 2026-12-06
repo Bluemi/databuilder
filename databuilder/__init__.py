@@ -1,4 +1,4 @@
-from .model import DataModel
+from .model import build_with_tui
 from .lang import MultiLangStr
 
-__all__ = ['DataModel', 'MultiLangStr']
+__all__ = ['build_with_tui', 'MultiLangStr']
