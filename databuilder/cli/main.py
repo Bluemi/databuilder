@@ -4,7 +4,7 @@ from typing import Optional, List
 
 from sqlmodel import Field, JSON, Column, SQLModel, Relationship, create_engine, Session, select
 
-from databuilder import build, MultiLangStr, multi_lang_str_from_options_dir, read_datetime, weekly
+from databuilder import build, edit, MultiLangStr, multi_lang_str_from_options_dir, read_datetime, weekly
 
 
 class Event(SQLModel, table=True):
@@ -26,7 +26,7 @@ class User(SQLModel, table=True):
     event: Optional[Event] = Relationship(back_populates='visitors')
 
 
-def main():
+def main_build():
     engine = create_engine("sqlite:///database.db")
     SQLModel.metadata.create_all(engine)
 
@@ -43,5 +43,19 @@ def main():
             print(ev, ev.visitors)
 
 
+def main_edit():
+    engine = create_engine("sqlite:///database.db")
+    SQLModel.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        events = session.exec(select(Event)).all()
+        if events:
+            first_event = events[0]
+            edit(first_event)
+        else:
+            print('no events found')
+
+
 if __name__ == '__main__':
-    main()
+    # main_build()
+    main_edit()

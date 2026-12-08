@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 
-from databuilder.cli.main import main
+from databuilder.cli.main import main_build
 
 
 def test_main():
-    main()
+    main_build()
 

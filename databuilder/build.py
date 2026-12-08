@@ -25,7 +25,7 @@ def build[T: BaseModel](
     # fill in fields
     for name, field in cls.model_fields.items():
         fn = f'{parent_field_name}.{name}' if parent_field_name else name
-        value = _load_field(fn, field, type_loader, loaders.get(fn), loaders)
+        value = load_field(fn, field, type_loader, loaders.get(fn), loaders)
         if value is not None:
             data[name] = value
 
@@ -70,12 +70,12 @@ def _load_relationship(
     return build(cls, type_loader=type_loader, loaders=loaders, parent_field_name=field_name)
 
 
-def _load_field(field_name: str, field_info: FieldInfo, type_loader: TypeLoader,
-                loader: Callable[[str, FieldInfo | RelationshipProperty], Any] | None,
-                loaders: Dict[str, Callable[[str, FieldInfo | RelationshipProperty], Any]]):
+def load_field(field_name: str, field_info: FieldInfo, type_loader: TypeLoader,
+               loader: Callable[[str, FieldInfo | RelationshipProperty], Any] | None,
+               loaders: Dict[str, Callable[[str, FieldInfo | RelationshipProperty], Any]]):
     if loader is not None:
         return loader(field_name, field_info)
-    if _is_primary_key(field_info):
+    if is_primary_key(field_info):
         return None
 
     if field_info.default != PydanticUndefined:
@@ -99,5 +99,5 @@ def _load_field(field_name: str, field_info: FieldInfo, type_loader: TypeLoader,
     )
 
 
-def _is_primary_key(field_info: FieldInfo) -> bool:
+def is_primary_key(field_info: FieldInfo) -> bool:
     return getattr(field_info, "primary_key", False) is True
