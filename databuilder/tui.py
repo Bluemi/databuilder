@@ -122,7 +122,7 @@ DATETIME_FORMAT = '%d.%m.%Y %H:%M'
 
 def read_datetime(create_options: Callable[[], List[datetime]] | None = None) -> FieldLoader[datetime]:
     def _parse_date(s: str) -> datetime:
-        return datetime.strptime(s, DATETIME_FORMAT)
+        return datetime.strptime(s, DATETIME_FORMAT).astimezone()
     def _read_datetime(field_name: str = '', _field_info: FieldInfo | None = None) -> datetime:
         if create_options:
             options = [Choice(date.strftime(DATETIME_FORMAT), value=date) for date in create_options()]
@@ -130,8 +130,8 @@ def read_datetime(create_options: Callable[[], List[datetime]] | None = None) ->
             selected = questionary.select(f'Select {field_name}:', choices=options, use_shortcuts=True).ask()
             if selected != '__custom__':
                 return selected.astimezone()
-        user_input = questionary.text(f'Enter {field_name}:', validate=type_validator(_parse_date, 'date'), instruction='(like 31.12.2025 23:59)').ask()
-        return datetime.strptime(user_input, DATETIME_FORMAT).astimezone()
+        user_input = questionary.text(f'Enter {field_name}:', validate=type_validator(_parse_date, 'date'), instruction='(like 31.12.2026 23:59)').ask()
+        return _parse_date(user_input)
     return _read_datetime
 
 
