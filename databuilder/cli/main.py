@@ -27,7 +27,7 @@ class User(SQLModel, table=True):
 
 
 def main():
-    engine = create_engine("sqlite:///:memory:")
+    engine = create_engine("sqlite:///database.db")
     SQLModel.metadata.create_all(engine)
 
     event = build(Event, loaders={'desc': multi_lang_str_from_options_dir('testdata/descriptions')})
