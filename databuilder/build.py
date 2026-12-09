@@ -12,7 +12,7 @@ from .tui import create_tui_type_loader, TypeLoader
 
 
 def build[T: BaseModel](
-        cls: type[T],
+        cls: type[T] | Any,
         type_loader: TypeLoader | None = None,
         loaders: Dict[str, Callable[[str, FieldInfo | RelationshipProperty], Any]] | None = None,
         parent_field_name: str = ''
@@ -45,20 +45,20 @@ def build[T: BaseModel](
                 add_more = questionary.confirm(f'Add {something_or_more} to {fn}?', auto_enter=True).ask()
                 if not add_more:
                     break
-                instances.append(_load_relationship(
+                instances.append(load_relationship(
                     fn, rel_prop.mapper.class_, rel_prop, type_loader, new_loaders.get(fn), new_loaders
                 ))
                 something_or_more = 'more'
             setattr(result_instance, name, instances)
         else:
-            instance = _load_relationship(fn, rel_prop.mapper.class_, rel_prop, type_loader, new_loaders.get(fn),
-                                          new_loaders)
+            instance = load_relationship(fn, rel_prop.mapper.class_, rel_prop, type_loader, new_loaders.get(fn),
+                                         new_loaders)
             setattr(result_instance, name, instance)
 
     return result_instance
 
 
-def _load_relationship(
+def load_relationship(
         field_name: str, cls: type[BaseModel],
         rel_prop: RelationshipProperty,
         type_loader: TypeLoader | None,

@@ -57,5 +57,5 @@ def main_edit():
 
 
 if __name__ == '__main__':
-    # main_build()
-    main_edit()
+    main_build()
+    # main_edit()
